@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.nnoidea.Netwerk</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Netwerk</name>
+  <summary>Manage Wi-Fi, saved networks, and NetworkManager settings</summary>
+  <developer id="io.github.nnoidea">
+    <name>nNoidea</name>
+  </developer>
+  <description>
+    <p>
+      Netwerk is a GTK 4 and Libadwaita network settings manager built in Rust
+      on top of NetworkManager.
+    </p>
+    <p>
+      It lets you toggle wireless hardware, scan and connect to Wi-Fi networks,
+      inspect signal and frequency details, and manage saved profiles inside a
+      minimal sandboxed environment.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.nnoidea.Netwerk.desktop</launchable>
+  <provides>
+    <binary>netwerk</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+</component>

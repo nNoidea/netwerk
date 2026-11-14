@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -e
+
+# Prevent accidental leaks of developer home directory paths in staged changes
+CURRENT_USER="$(id -un 2>/dev/null || whoami 2>/dev/null || echo "$USER")"
+if [ -n "$CURRENT_USER" ] && [ "$CURRENT_USER" != "root" ]; then
+    added_lines=$(git diff --cached -U0 | grep -E '^\+' | grep -vE '^\+\+\+ ' || true)
+    leaks=$(printf '%s\n' "$added_lines" | grep -iF -e "/home/$CURRENT_USER" -e "/Users/$CURRENT_USER" || true)
+
+    if [ -n "$leaks" ]; then
+        echo "==> [pre-commit] ERROR: Personal home path detected in staged changes!" >&2
+        echo "$leaks" >&2
+        echo "Please remove any personal home directory path before committing." >&2
+        exit 1
+    fi
+fi
+
+echo "==> [pre-commit] Running local CI checks (fmt, clippy, unit tests)..."
+make test
+python3 -m unittest discover -s scripts -v
+echo "==> [pre-commit] Checks passed successfully."

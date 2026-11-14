@@ -1,0 +1,43 @@
+{
+  "app-id": "io.github.nnoidea.Netwerk",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
+  "command": "netwerk",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=wayland",
+    "--env=GDK_BACKEND=wayland",
+    "--unset-env=GSK_RENDERER",
+    "--device=dri",
+    "--system-talk-name=org.freedesktop.NetworkManager"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/netwerk/cargo"
+    }
+  },
+  "modules": [
+    {
+      "name": "netwerk",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo --offline build --release --locked",
+        "install -Dm755 target/release/netwerk /app/bin/netwerk",
+        "install -Dm644 data/io.github.nnoidea.Netwerk.desktop /app/share/applications/io.github.nnoidea.Netwerk.desktop",
+        "install -Dm644 data/io.github.nnoidea.Netwerk.metainfo.xml /app/share/metainfo/io.github.nnoidea.Netwerk.metainfo.xml",
+        "install -Dm644 data/icons/hicolor/scalable/apps/io.github.nnoidea.Netwerk.svg /app/share/icons/hicolor/scalable/apps/io.github.nnoidea.Netwerk.svg"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "../.."
+        }
+      ]
+    }
+  ]
+}

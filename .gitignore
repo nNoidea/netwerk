@@ -1,0 +1,41 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.bk
+
+# Cargo
+# Note: For binary applications Cargo.lock is typically tracked in git.
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.#*
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+
+# Build and Packaging tools (Flatpak / Meson / Autotools)
+.flatpak-builder/
+_build/
+builddir/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Logs and temporary files
+*.log
+*.tmp
+scratch/
+
+# Coverage and profiling
+*.profraw
+*.profdata
+lcov.info
+
+AGENTS.md
+docs

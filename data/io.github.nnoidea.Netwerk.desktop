@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Netwerk
+Comment=Network & Wi-Fi Settings Manager
+Exec=netwerk
+Icon=io.github.nnoidea.Netwerk
+StartupWMClass=io.github.nnoidea.Netwerk
+Terminal=false
+Categories=GNOME;GTK;Settings;HardwareSettings;
+Keywords=network;wireless;wifi;ethernet;dns;ip;settings;nmtui;
+StartupNotify=true
