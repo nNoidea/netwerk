@@ -4,7 +4,7 @@
 
 # Netwerk
 
-A fast, lightweight NetworkManager GUI built in Rust with **GTK 4 and Libadwaita** for people that like to build their own modular system.
+A fast, lightweight and standalone NetworkManager GUI built in Rust with Libadwaita.
 
 ## Features
 
