@@ -123,13 +123,13 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Returns the initial tab name (`"ethernet"` or `"wifi"`) once both Wi-Fi and Ethernet
-    /// states have finished hydrating, or `None` while initial loading is still in flight.
+    /// Returns the initial tab name (`"ethernet"` or `"wifi"`) once Ethernet state has
+    /// finished hydrating, or `None` while initial Ethernet loading is still in flight.
     ///
-    /// Focuses `"ethernet"` only when Ethernet is connected and Wi-Fi is not, because `nmrs 3.5.12`
-    /// does not expose `PrimaryConnection` or default-route flags to disambiguate active links.
+    /// Focuses `"ethernet"` whenever any Ethernet device is connected (including when
+    /// Wi-Fi is also connected), defaulting to `"wifi"` otherwise.
     pub fn preferred_launch_tab(&self) -> Option<&'static str> {
-        if !self.wifi.is_loaded || !self.ethernet.is_loaded {
+        if !self.ethernet.is_loaded {
             return None;
         }
 
@@ -138,11 +138,8 @@ impl AppState {
             .devices
             .iter()
             .any(|dev| dev.state == EthernetDeviceState::Connected);
-        let wifi_connected = self.wifi.is_wifi_enabled
-            && (matches!(self.wifi.connection_status, ConnectionStatus::Connected { .. })
-                || self.wifi.active_access_point().is_some());
 
-        if ethernet_connected && !wifi_connected {
+        if ethernet_connected {
             Some("ethernet")
         } else {
             Some("wifi")
@@ -198,4 +195,56 @@ pub enum AppAction {
         apply_now: bool,
     },
     RefreshAll,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mock_ethernet_device(state: EthernetDeviceState) -> EthernetDevice {
+        EthernetDevice {
+            interface: "eth0".to_string(),
+            hw_address: "02:00:00:00:00:01".to_string(),
+            permanent_hw_address: None,
+            speed_mbps: Some(1000),
+            active_connection_id: None,
+            active_connection_uuid: None,
+            state,
+            ip4_address: None,
+            ip6_address: None,
+            saved_profiles: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn test_preferred_launch_tab_prefers_ethernet_when_connected() {
+        let mut state = AppState::default();
+        state.wifi.is_loaded = true;
+        assert_eq!(state.preferred_launch_tab(), None);
+
+        state.ethernet.is_loaded = true;
+        state.ethernet.devices = vec![mock_ethernet_device(EthernetDeviceState::Connected)];
+        state.wifi.is_wifi_enabled = true;
+        state.wifi.connection_status = ConnectionStatus::Connected {
+            ssid: "Example-WiFi-5G".to_string(),
+        };
+        assert_eq!(state.preferred_launch_tab(), Some("ethernet"));
+
+        state.wifi.is_loaded = false;
+        state.wifi.is_wifi_enabled = false;
+        state.wifi.connection_status = ConnectionStatus::Disconnected;
+        assert_eq!(state.preferred_launch_tab(), Some("ethernet"));
+
+        state.wifi.is_loaded = true;
+        state.wifi.is_wifi_enabled = true;
+        state.wifi.connection_status = ConnectionStatus::Connected {
+            ssid: "Example-WiFi-5G".to_string(),
+        };
+        state.ethernet.devices = vec![mock_ethernet_device(EthernetDeviceState::Disconnected)];
+        assert_eq!(state.preferred_launch_tab(), Some("wifi"));
+
+        state.ethernet.devices.clear();
+        state.wifi.connection_status = ConnectionStatus::Disconnected;
+        assert_eq!(state.preferred_launch_tab(), Some("wifi"));
+    }
 }

@@ -1506,7 +1506,7 @@ fn is_ethernet_loaded(stack: &adw::ViewStack) -> bool {
 }
 
 #[test]
-fn test_launch_focuses_ethernet_only_when_ethernet_connected_and_wifi_not_connected() -> TestResult {
+fn test_launch_focuses_ethernet_whenever_ethernet_is_connected() -> TestResult {
     run_on_gtk_thread(|| {
         let app = create_registered_test_app()?;
 
@@ -1542,16 +1542,17 @@ fn test_launch_focuses_ethernet_only_when_ethernet_connected_and_wifi_not_connec
         );
         win_wifi_off.widget_ref().close();
 
-        // 3. Both Ethernet and Wi-Fi connected -> stay on "wifi" (nmrs 3.5.12 lacks PrimaryConnection)
+        // 3. Both Ethernet and Wi-Fi connected -> focus "ethernet"
         let mock_both = Arc::new(MockNetworkBackend::new());
         let win_both = NetwerkWindow::with_services(&app, NetworkServices::from_mock(&mock_both));
         let stack_both = find_main_view_stack(&win_both)?;
-        pump_until(Duration::from_millis(400), || is_ethernet_loaded(&stack_both));
-        pump_glib_events(Duration::from_millis(5));
+        pump_until(Duration::from_millis(400), || {
+            is_ethernet_loaded(&stack_both) && stack_both.visible_child_name().as_deref() == Some("ethernet")
+        });
         assert_eq!(
             stack_both.visible_child_name().as_deref(),
-            Some("wifi"),
-            "Launch must stay on Wi-Fi tab when both Ethernet and Wi-Fi are connected"
+            Some("ethernet"),
+            "Launch must focus Ethernet tab when both Ethernet and Wi-Fi are connected"
         );
         win_both.widget_ref().close();
 
@@ -1618,28 +1619,34 @@ fn test_launch_respects_manual_tab_switch_and_never_switches_mid_session() -> Te
         );
         slow_win.widget_ref().close();
 
-        // 2. Once launch tab is resolved on "wifi", turning Wi-Fi off later (leaving Ethernet connected)
-        // must NOT yank the user away from the Wi-Fi tab mid-session.
+        // 2. Once launch tab is resolved on "wifi", connecting Ethernet mid-session
+        // must NOT yank the user away from the Wi-Fi tab.
         let mock = Arc::new(MockNetworkBackend::new());
+        mock.disconnect_ethernet("mock-uuid-wired-1")?;
         let win = NetwerkWindow::with_services(&app, NetworkServices::from_mock(&mock));
         let stack = find_main_view_stack(&win)?;
         pump_until(Duration::from_millis(400), || is_ethernet_loaded(&stack));
         pump_glib_events(Duration::from_millis(5));
         assert_eq!(stack.visible_child_name().as_deref(), Some("wifi"));
 
-        let wifi_page_widget = stack.child_by_name("wifi").ok_or("Expected wifi page")?;
-        let mut switches = Vec::<gtk4::Switch>::new();
-        collect_widgets(&wifi_page_widget, &mut switches);
-        let power_sw = switches.into_iter().next().ok_or("Expected Wi-Fi power switch")?;
-        assert!(power_sw.is_active());
-        power_sw.set_active(false);
-        pump_until(Duration::from_millis(400), || !power_sw.is_active());
+        mock.connect_ethernet("eth0", Some("mock-uuid-wired-1"))?;
+        let eth_page_widget = stack.child_by_name("ethernet").ok_or("Expected ethernet page")?;
+        let mut eth_buttons = Vec::<gtk4::Button>::new();
+        collect_widgets(&eth_page_widget, &mut eth_buttons);
+        let refresh_btn = eth_buttons
+            .into_iter()
+            .find(|b| b.icon_name().as_deref() == Some("view-refresh-symbolic"))
+            .ok_or("Expected Ethernet refresh button")?;
+        refresh_btn.emit_clicked();
+        pump_until(Duration::from_millis(400), || {
+            collect_all_labels(&eth_page_widget).iter().any(|l| l == "Connected")
+        });
         pump_glib_events(Duration::from_millis(15));
 
         assert_eq!(
             stack.visible_child_name().as_deref(),
             Some("wifi"),
-            "Disconnecting Wi-Fi after launch must not auto-switch away from the active Wi-Fi tab"
+            "Connecting Ethernet after launch must not auto-switch away from the active Wi-Fi tab"
         );
         win.widget_ref().close();
         pump_glib_events(Duration::from_millis(5));

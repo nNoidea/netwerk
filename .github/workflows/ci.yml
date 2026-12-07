@@ -71,8 +71,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Check version and release status
         id: check
@@ -85,6 +83,7 @@ jobs:
             exit 1
           fi
           TAG="v${VERSION}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists — skipping build & release."
@@ -147,9 +146,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          VERSION="${{ steps.check.outputs.version }}"
           TAG="${{ steps.check.outputs.tag }}"
-          PREV_TAG=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
-          python3 scripts/generate_changelog.py "$PREV_TAG" "HEAD" > dist/release_notes.md
+          python3 scripts/extract_changelog.py "$VERSION" CHANGELOG.md > dist/release_notes.md
           gh release create "$TAG" \
             --target "$GITHUB_SHA" \
             dist/*.flatpak \

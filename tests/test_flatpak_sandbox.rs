@@ -241,6 +241,27 @@ fn test_makefile_enforces_flatpak_only_install_and_run() -> TestResult {
         !makefile.contains("RELEASE_BIN") && !makefile.contains("APPLICATIONS_DIR"),
         "Makefile must not install direct host desktop entries or binaries"
     );
+    assert!(
+        makefile.contains("cargo update --workspace --offline"),
+        "Makefile install target must sync workspace version in Cargo.lock offline before building"
+    );
+
+    for legacy in [
+        "gnomenet",
+        "//master",
+        "DATADIR",
+        "update-desktop-database",
+        "gtk4-update-icon-cache",
+        "flatpak-bundle",
+        "flatpak-install",
+        "flatpak-run",
+        "flatpak-uninstall",
+    ] {
+        assert!(
+            !makefile.contains(legacy),
+            "Makefile must not contain legacy artifact or alias `{legacy}`"
+        );
+    }
 
     Ok(())
 }
@@ -329,9 +350,14 @@ fn test_github_workflows_build_flatpak_releases_and_run_checks() -> TestResult {
         ci_yml.contains("gh release view")
             && (ci_yml.contains("make build") || ci_yml.contains("build-bundle.sh"))
             && ci_yml.contains(".flatpak")
-            && ci_yml.contains("scripts/generate_changelog.py")
+            && ci_yml.contains("scripts/extract_changelog.py")
+            && ci_yml.contains("CHANGELOG.md")
             && ci_yml.contains("gh release create"),
-        "ci.yml must check existing releases for Cargo.toml version, build the .flatpak bundle, and create a GitHub release"
+        "ci.yml must check existing releases for Cargo.toml version, build the .flatpak bundle, extract release notes from CHANGELOG.md, and create a GitHub release"
+    );
+    assert!(
+        !ci_yml.contains("generate_changelog.py"),
+        "ci.yml must not use commit-based generate_changelog.py"
     );
     assert!(
         !ci_yml.contains("--prerelease"),
@@ -361,15 +387,65 @@ fn test_github_workflows_build_flatpak_releases_and_run_checks() -> TestResult {
         }
     }
 
-    for script in ["scripts/generate_changelog.py", "scripts/test_generate_changelog.py"] {
+    for script in ["scripts/extract_changelog.py", "scripts/test_extract_changelog.py"] {
         assert!(repo_root().join(script).is_file(), "{script} must exist");
     }
-    for removed in ["scripts/flatpak_repo.py", "scripts/test_flatpak_repo.py"] {
+    for removed in [
+        "scripts/flatpak_repo.py",
+        "scripts/test_flatpak_repo.py",
+        "scripts/generate_changelog.py",
+        "scripts/test_generate_changelog.py",
+    ] {
         assert!(
             !repo_root().join(removed).exists(),
-            "{removed} should be removed when publishing .flatpak releases directly"
+            "{removed} should be removed when publishing release notes from CHANGELOG.md"
         );
     }
+
+    Ok(())
+}
+
+#[test]
+fn test_changelog_contains_current_cargo_version() -> TestResult {
+    let cargo_toml = std::fs::read_to_string(repo_root().join("Cargo.toml"))?;
+    let version = cargo_toml
+        .lines()
+        .find_map(|line| {
+            let trimmed = line.trim();
+            trimmed
+                .strip_prefix("version = \"")
+                .and_then(|rest| rest.strip_suffix('"'))
+        })
+        .ok_or("Cargo.toml must declare a package version")?;
+
+    let changelog = std::fs::read_to_string(repo_root().join("CHANGELOG.md"))?;
+    let heading_patterns = [
+        format!("## [{version}]"),
+        format!("## {version}"),
+        format!("## v{version}"),
+    ];
+    let mut lines = changelog.lines();
+    let found_heading = lines.any(|line| {
+        let trimmed = line.trim();
+        heading_patterns.iter().any(|prefix| {
+            trimmed == prefix
+                || trimmed
+                    .strip_prefix(prefix)
+                    .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+        })
+    });
+    assert!(
+        found_heading,
+        "CHANGELOG.md must contain a `## [{version}]` section matching Cargo.toml"
+    );
+
+    let has_body = lines
+        .take_while(|line| !line.trim_start().starts_with("## "))
+        .any(|line| !line.trim().is_empty());
+    assert!(
+        has_body,
+        "CHANGELOG.md section for `{version}` must contain at least one non-empty line"
+    );
 
     Ok(())
 }

@@ -20,14 +20,6 @@ pub use wifi::{
     WifiAccessPoint, WifiBand, WifiSecurity, WifiService, WifiServiceInterface, DEFAULT_WIFI_SCAN_TIMEOUT,
 };
 
-// Backward-compatibility alias for tests
-pub mod wifi_service {
-    pub use super::wifi::{ServiceError, WifiService};
-}
-pub mod wifi_service_interface {
-    pub use super::wifi::WifiServiceInterface;
-}
-
 /// Shared bundle of all application domain services used by controllers and windows.
 #[derive(Clone)]
 pub struct NetworkServices {
