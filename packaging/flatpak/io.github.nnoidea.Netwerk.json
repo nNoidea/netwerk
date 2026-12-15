@@ -11,7 +11,7 @@
     "--share=ipc",
     "--socket=wayland",
     "--env=GDK_BACKEND=wayland",
-    "--unset-env=GSK_RENDERER",
+    "--env=GSK_RENDERER=ngl",
     "--device=dri",
     "--system-talk-name=org.freedesktop.NetworkManager"
   ],

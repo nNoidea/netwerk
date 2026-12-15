@@ -60,7 +60,7 @@ fn test_flatpak_manifest_enforces_minimal_sandbox() -> TestResult {
     for required in [
         "--socket=wayland",
         "--env=GDK_BACKEND=wayland",
-        "--unset-env=GSK_RENDERER",
+        "--env=GSK_RENDERER=ngl",
         "--device=dri",
         "--system-talk-name=org.freedesktop.NetworkManager",
     ] {
